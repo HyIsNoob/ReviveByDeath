@@ -3,10 +3,11 @@
 .gradle/
 .gradle-user-home/
 .vscode/
-.github/
 build/
 out/
 classes/
+dist/
+.env
 
 # eclipse
 

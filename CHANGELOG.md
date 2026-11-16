@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+- **Hotfix: Forge & NeoForge 1.20.1 Initialization Crash**: Fixed a critical `java.lang.NoSuchMethodException: com.khanghy.revivebydeath.ReviveByDeath.<init>()` crash on Minecraft 1.20.1 Forge and NeoForge caused by missing no-argument and context constructor overloads during FML mod instantiation.
+- **Improved Loader Compatibility**: Added full constructor coverage (default no-arg, `FMLJavaModLoadingContext`, and `IEventBus`) across Forge and NeoForge loaders.
+
+## 1.2.0
+
+- **Curios & Trinkets Totem Support**: Totems of Undying equipped in Curios, Trinkets, or Accessories accessory slots are now recognized and consumed during Death Rewind.
+- **Medical & Realism Mods Compatibility**: Full compatibility with health overhaul mods like *Casualties: Cubed* and *First Aid*. Reviving now clears harmful injuries/debuffs (bleeding, poison, wither) and grants a brief Regeneration II effect to restore limb health and mend fractures.
+- **Customizable Revive Health**: Added new configuration options (`reviveHealth`, `grantRegenerationOnRevive`, `clearNegativeEffectsOnRevive`) allowing server owners and modpack creators to customize health and effects upon revival.
+
 ## 1.1.0
 
 - Players can now be downed by another revival mod before Death Rewind steps in. Server owners can change which gets priority.

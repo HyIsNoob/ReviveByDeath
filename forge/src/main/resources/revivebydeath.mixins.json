@@ -5,11 +5,11 @@
 	"compatibilityLevel": "JAVA_21",
 	"refmap": "revivebydeath.refmap.json",
 	"mixins": [
+		"LivingEntityTotemMixin"
 	],
 	"client": [
 		"GameRendererMixin"
 	],
-	"environment": "CLIENT",
 	"injectors": {
 		"defaultRequire": 1
 	},

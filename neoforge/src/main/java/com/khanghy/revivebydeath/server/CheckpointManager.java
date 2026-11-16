@@ -35,6 +35,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectCategory;
 
 public final class CheckpointManager {
 	private static final Map<UUID, PendingRevive> PENDING_REVIVES = new HashMap<>();
@@ -323,8 +324,17 @@ public final class CheckpointManager {
 		player.clearFire();
 		player.setDeltaMovement(Vec3.ZERO);
 		player.resetFallDistance();
-		player.setHealth(Math.min(player.getMaxHealth(), REVIVE_HEALTH));
+		ReviveByDeathConfig config = ReviveByDeathConfig.get();
+		player.setHealth(Math.min(player.getMaxHealth(), Math.max(1.0F, config.reviveHealth)));
 		player.setAbsorptionAmount(0.0F);
+
+		if (config.clearNegativeEffectsOnRevive) {
+			clearHarmfulEffects(player);
+		}
+
+		if (config.grantRegenerationOnRevive) {
+			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1, false, false, true));
+		}
 
 		FoodData foodData = player.getFoodData();
 		foodData.setFoodLevel(Math.max(foodData.getFoodLevel(), REVIVE_FOOD));
@@ -375,6 +385,18 @@ public final class CheckpointManager {
 		BlockPos safePos = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sharedSpawn);
 		player.teleportTo(overworld, safePos.getX() + 0.5D, safePos.getY(), safePos.getZ() + 0.5D, 0.0F, 0.0F);
 		player.sendSystemMessage(Component.translatable("message.revivebydeath.checkpoint_fallback_world"));
+	}
+
+	private static void clearHarmfulEffects(ServerPlayer player) {
+		List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> toRemove = new ArrayList<>();
+		for (MobEffectInstance instance : player.getActiveEffects()) {
+			if (instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+				toRemove.add(instance.getEffect());
+			}
+		}
+		for (net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect : toRemove) {
+			player.removeEffect(effect);
+		}
 	}
 
 	private static void stabilizePendingPlayer(ServerPlayer player) {

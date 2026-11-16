@@ -38,6 +38,9 @@ public final class ReviveByDeathConfig {
 	public int checkpointRecheckTicks = 6000;
 	public boolean spawnPastShadow = true;
 	public boolean createDimensionalRift = true;
+	public float reviveHealth = 6.0F;
+	public boolean grantRegenerationOnRevive = true;
+	public boolean clearNegativeEffectsOnRevive = true;
 
 	public static ReviveByDeathConfig get() {
 		if (INSTANCE == null || hasFileChanged()) {

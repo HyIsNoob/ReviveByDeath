@@ -1,0 +1,77 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version name (e.g. 1.2.0)'
+        required: true
+        default: '1.2.0'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { module: fabric, java: '21', loader: 'fabric', mc: '1.21.1' }
+          - { module: forge, java: '21', loader: 'forge', mc: '1.21.1' }
+          - { module: neoforge, java: '21', loader: 'neoforge', mc: '1.21.1' }
+          - { module: fabric-1.20.1, java: '17', loader: 'fabric', mc: '1.20.1' }
+          - { module: forge-1.20.1, java: '17', loader: 'forge', mc: '1.20.1' }
+          - { module: neoforge-1.20.1, java: '17', loader: 'neoforge', mc: '1.20.1' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup JDK ${{ matrix.java }}
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'microsoft'
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+        working-directory: ${{ matrix.module }}
+
+      - name: Build mod jar
+        run: ./gradlew build -x test
+        working-directory: ${{ matrix.module }}
+
+      - name: Capture build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mod-${{ matrix.module }}
+          path: ${{ matrix.module }}/build/libs/revivebydeath-*.jar
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: artifacts/
+
+      - name: Flatten collected jars to dist/
+        run: |
+          mkdir -p dist
+          find artifacts/ -type f -name "revivebydeath-*.jar" ! -name "*-sources.jar" ! -name "*-dev.jar" ! -name "*-javadoc.jar" -exec cp {} dist/ \;
+          ls -la dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.jar
+          body_path: CHANGELOG.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

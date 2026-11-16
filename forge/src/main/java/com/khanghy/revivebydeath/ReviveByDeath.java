@@ -37,12 +37,19 @@ public class ReviveByDeath {
 	public static final String MOD_ID = "revivebydeath";
 	public static final Logger LOGGER = LogUtils.getLogger();
 
-	public ReviveByDeath(FMLJavaModLoadingContext context) {
-		IEventBus modEventBus = context.getModEventBus();
+	public ReviveByDeath() {
+		this(FMLJavaModLoadingContext.get());
+	}
+
+	public ReviveByDeath(IEventBus modEventBus) {
 		modEventBus.addListener(this::commonSetup);
 		ModSounds.register(modEventBus);
 		ModEnchantments.register();
 		MinecraftForge.EVENT_BUS.register(this);
+	}
+
+	public ReviveByDeath(FMLJavaModLoadingContext context) {
+		this(context.getModEventBus());
 	}
 
 	private void commonSetup(FMLCommonSetupEvent event) {

@@ -54,7 +54,11 @@ public final class ActivationRules {
 		ReviveByDeathConfig config = ReviveByDeathConfig.get();
 		return config.replaceVanillaTotem
 				&& (config.activationMode() == ActivationMode.TOTEM || config.activationMode() == ActivationMode.BOTH)
-				&& findTotemHand(player) != null;
+				&& hasTotem(player);
+	}
+
+	public static boolean hasTotem(net.minecraft.server.level.ServerPlayer player) {
+		return findTotemHand(player) != null || AccessoryCompat.hasTotem(player);
 	}
 
 	private static ActivationResult evaluateBoth(net.minecraft.server.level.ServerPlayer player, ReviveByDeathConfig config) {
@@ -78,7 +82,9 @@ public final class ActivationRules {
 
 	private static ActivationResult evaluateTotem(net.minecraft.server.level.ServerPlayer player, ReviveByDeathConfig config) {
 		InteractionHand hand = findTotemHand(player);
-		if (hand == null) {
+		boolean inAccessory = (hand == null) && AccessoryCompat.hasTotem(player);
+
+		if (hand == null && !inAccessory) {
 			return ActivationResult.deny("totem required");
 		}
 
@@ -87,12 +93,16 @@ public final class ActivationRules {
 				return;
 			}
 
-			ItemStack stack = player.getItemInHand(hand);
-			if (stack.is(Items.TOTEM_OF_UNDYING)) {
-				stack.shrink(1);
-				if (stack.isEmpty()) {
-					player.setItemInHand(hand, ItemStack.EMPTY);
+			if (hand != null) {
+				ItemStack stack = player.getItemInHand(hand);
+				if (stack.is(Items.TOTEM_OF_UNDYING)) {
+					stack.shrink(1);
+					if (stack.isEmpty()) {
+						player.setItemInHand(hand, ItemStack.EMPTY);
+					}
 				}
+			} else {
+				AccessoryCompat.consumeTotem(player);
 			}
 		});
 	}
