@@ -17,6 +17,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -123,6 +124,11 @@ public class ReviveByDeath {
 	@SubscribeEvent
 	public void onPlayerWakeUp(PlayerWakeUpEvent event) {
 		RewindCostManager.onPlayerWakeUp(event);
+	}
+
+	@SubscribeEvent
+	public void onServerStopped(ServerStoppedEvent event) {
+		CheckpointManager.onServerStopped();
 	}
 
 	@SubscribeEvent

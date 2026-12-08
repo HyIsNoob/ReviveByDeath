@@ -7,6 +7,7 @@ import com.khanghy.revivebydeath.server.BedCheckpointEvents;
 import com.khanghy.revivebydeath.server.CheckpointManager;
 import com.khanghy.revivebydeath.server.RewindCostManager;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.slf4j.Logger;
@@ -25,6 +26,7 @@ public class ReviveByDeath implements ModInitializer {
 		BedCheckpointEvents.register();
 		RewindCostManager.registerEvents();
 		ServerTickEvents.END_SERVER_TICK.register(CheckpointManager::tickServer);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> CheckpointManager.onServerStopped());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> CheckpointManager.onPlayerLoggedIn(handler.player));
 
 		LOGGER.info("ReviveByDeath initialized.");

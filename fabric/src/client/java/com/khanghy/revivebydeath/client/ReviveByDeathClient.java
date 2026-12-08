@@ -4,6 +4,7 @@ import com.khanghy.revivebydeath.ReviveByDeath;
 import com.khanghy.revivebydeath.network.ReviveCutscenePayload;
 import com.khanghy.revivebydeath.network.ReviveEffectPayload;
 import com.khanghy.revivebydeath.registry.ModSounds;
+import java.lang.ref.WeakReference;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
@@ -12,6 +13,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,6 +47,7 @@ public class ReviveByDeathClient implements ClientModInitializer {
 	private static boolean previousHideGui;
 	private static boolean mutedCutsceneAudio;
 	private static boolean cutsceneSoundPlayed;
+	private static WeakReference<LocalPlayer> confirmedDeathPlayer = new WeakReference<>(null);
 
 	@Override
 	public void onInitializeClient() {
@@ -57,6 +60,7 @@ public class ReviveByDeathClient implements ClientModInitializer {
 	}
 
 	private static void startCutscene(Minecraft client, int durationTicks, int frameCount, int introTicks) {
+		confirmedDeathPlayer.clear();
 		introFadeTicks = Math.max(0, introTicks);
 		maxIntroFadeTicks = Math.max(1, introFadeTicks);
 		cutsceneTicks = Math.max(0, durationTicks);
@@ -329,7 +333,20 @@ public class ReviveByDeathClient implements ClientModInitializer {
 		cutsceneSoundPlayed = true;
 	}
 
+	public static void confirmDeath(LocalPlayer player) {
+		confirmedDeathPlayer = new WeakReference<>(player);
+	}
+
+	public static boolean consumeDeathConfirmation(LocalPlayer player) {
+		if (player == null || confirmedDeathPlayer.get() != player) {
+			return false;
+		}
+		confirmedDeathPlayer.clear();
+		return true;
+	}
+
 	public static void onDisconnect() {
+		confirmedDeathPlayer.clear();
 		Minecraft client = Minecraft.getInstance();
 		introFadeTicks = 0;
 		cutsceneTicks = 0;

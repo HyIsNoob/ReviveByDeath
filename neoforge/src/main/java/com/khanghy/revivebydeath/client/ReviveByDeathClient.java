@@ -2,10 +2,12 @@ package com.khanghy.revivebydeath.client;
 
 import com.khanghy.revivebydeath.ReviveByDeath;
 import com.khanghy.revivebydeath.registry.ModSounds;
+import java.lang.ref.WeakReference;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.particles.ParticleTypes;
@@ -39,12 +41,14 @@ public final class ReviveByDeathClient {
 	private static boolean previousHideGui;
 	private static boolean mutedCutsceneAudio;
 	private static boolean cutsceneSoundPlayed;
+	private static WeakReference<LocalPlayer> confirmedDeathPlayer = new WeakReference<>(null);
 
 	private ReviveByDeathClient() {
 	}
 
 	public static void startCutscene(int durationTicks, int frameCount, int introTicks) {
 		Minecraft client = Minecraft.getInstance();
+		confirmedDeathPlayer.clear();
 		introFadeTicks = Math.max(0, introTicks);
 		maxIntroFadeTicks = Math.max(1, introFadeTicks);
 		cutsceneTicks = Math.max(0, durationTicks);
@@ -319,7 +323,20 @@ public final class ReviveByDeathClient {
 		cutsceneSoundPlayed = true;
 	}
 
+	public static void confirmDeath(LocalPlayer player) {
+		confirmedDeathPlayer = new WeakReference<>(player);
+	}
+
+	public static boolean consumeDeathConfirmation(LocalPlayer player) {
+		if (player == null || confirmedDeathPlayer.get() != player) {
+			return false;
+		}
+		confirmedDeathPlayer.clear();
+		return true;
+	}
+
 	public static void onDisconnect() {
+		confirmedDeathPlayer.clear();
 		Minecraft client = Minecraft.getInstance();
 		restoreCutsceneState(client);
 		introFadeTicks = 0;

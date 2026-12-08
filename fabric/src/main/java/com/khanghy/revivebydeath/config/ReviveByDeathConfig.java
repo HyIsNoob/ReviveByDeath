@@ -2,6 +2,7 @@ package com.khanghy.revivebydeath.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 import com.khanghy.revivebydeath.ReviveByDeath;
 import java.io.IOException;
 import java.io.Reader;
@@ -72,14 +73,18 @@ public final class ReviveByDeathConfig {
 
 	private static ReviveByDeathConfig load() {
 		if (Files.exists(PATH)) {
-			try (Reader reader = Files.newBufferedReader(PATH)) {
-				ReviveByDeathConfig config = GSON.fromJson(reader, ReviveByDeathConfig.class);
-				if (config != null) {
-					config.save(PATH);
+			try {
+				lastLoadedModifiedTime = Files.getLastModifiedTime(PATH);
+				try (Reader reader = Files.newBufferedReader(PATH)) {
+					ReviveByDeathConfig config = GSON.fromJson(reader, ReviveByDeathConfig.class);
+					if (config == null) {
+						throw new JsonParseException("Expected a configuration object");
+					}
 					return config;
 				}
-			} catch (IOException exception) {
-				ReviveByDeath.LOGGER.warn("Could not read revivebydeath.json. Using defaults.", exception);
+			} catch (IOException | JsonParseException exception) {
+				ReviveByDeath.LOGGER.warn("Could not read revivebydeath.json. Keeping the previous settings or defaults.", exception);
+				return INSTANCE != null ? INSTANCE : new ReviveByDeathConfig();
 			}
 		}
 

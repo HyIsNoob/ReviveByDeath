@@ -164,40 +164,24 @@ def collect_jars(target_version=None):
     print("=" * 60)
     
     for sub in SUBPROJECTS:
-        build_libs = sub["dir"] / "build" / "libs"
-        jars = []
-        if build_libs.exists():
-            jars = [
-                f for f in build_libs.glob("*.jar")
-                if not f.name.endswith("-sources.jar")
-                and not f.name.endswith("-dev.jar")
-                and not f.name.endswith("-javadoc.jar")
-            ]
-            if target_version:
-                version_jars = [f for f in jars if f"-{target_version}" in f.name]
-                if version_jars:
-                    jars = version_jars
-        
-        dest_jar = None
-        if jars:
-            latest_jar = max(jars, key=lambda f: f.stat().st_mtime)
-            dest_jar = DIST_DIR / latest_jar.name
-            shutil.copy2(latest_jar, dest_jar)
-        else:
-            # Fallback: check existing files in ./dist
-            dist_matches = [
-                f for f in DIST_DIR.glob(f"*{sub['loader']}*{sub['mc']}*.jar")
-                if not f.name.endswith("-sources.jar")
-            ]
-            if target_version:
-                dist_matches = [f for f in dist_matches if f"-{target_version}" in f.name]
-            if dist_matches:
-                dest_jar = max(dist_matches, key=lambda f: f.stat().st_mtime)
+        version = target_version
+        if version is None:
+            properties = (sub["dir"] / "gradle.properties").read_text(encoding="utf-8")
+            match = re.search(r"^mod_version\s*=\s*(\S+)$", properties, re.MULTILINE)
+            if not match:
+                print(f"[!] Khong tim thay mod_version cho {sub['name']}.")
+                continue
+            version = match.group(1)
 
-        if not dest_jar or not dest_jar.exists():
-            print(f"[!] Không tìm thấy file jar cho module: {sub['name']}")
+        filename = f"revivebydeath-{sub['loader']}-{sub['mc']}-{version}.jar"
+        build_jar = sub["dir"] / "build" / "libs" / filename
+        dest_jar = DIST_DIR / filename
+        if build_jar.is_file():
+            shutil.copy2(build_jar, dest_jar)
+        elif not dest_jar.is_file():
+            print(f"[!] Khong tim thay: {filename}")
             continue
-            
+
         size_mb = dest_jar.stat().st_size / (1024 * 1024)
         java_ver = sub.get("java", 17 if "1.20.1" in sub["mc"] else 21)
         collected.append({
@@ -280,7 +264,7 @@ def upload_modrinth(jars, version, changelog, token, project_id, dry_run=False):
             "name": display_name,
             "version_number": version_num,
             "changelog": changelog,
-            "dependencies": [],
+            "dependencies": [{"project_id": "P7dR8mSH", "dependency_type": "required"}] if loader == "fabric" else [],
             "game_versions": [mc_ver],
             "version_type": "release",
             "loaders": [loader],
@@ -418,6 +402,8 @@ def upload_curseforge(jars, version, changelog, token, project_id, dry_run=False
             "gameVersions": version_ids,
             "releaseType": "release"
         }
+        if loader == "fabric":
+            metadata["relations"] = {"projects": [{"slug": "fabric-api", "type": "requiredDependency"}]}
         
         print(f"\n[-] Đang xử lý: {file_path.name}")
         print(f"    Tên hiển thị  : {display_name}")
@@ -579,6 +565,9 @@ def main():
         return
         
     version, changelog = get_changelog_for_version(args.mod_version)
+    if args.mod_version and args.mod_version != version:
+        print(f"[!] No changelog entry for {args.mod_version}.")
+        return 1
         
     print(f"\n========================================================")
     print(f"   {MOD_NAME} Release Manager - Phiên bản: {version}")
@@ -590,8 +579,8 @@ def main():
         print(f"    ... ({len(changelog.splitlines()) - 5} dòng nữa)")
     print(f"--------------------------------------------------------")
     
-    if args.build:
-        build_subproject(args.build)
+    if args.build and not build_subproject(args.build):
+        return 1
         
     if args.collect or (not args.build and not args.upload_modrinth and not args.upload_curseforge and not args.upload_all and not args.open):
         collect_jars(target_version=version)
@@ -602,20 +591,24 @@ def main():
     jars = []
     if args.upload_modrinth or args.upload_curseforge or args.upload_all or args.dry_run:
         jars = collect_jars(target_version=version)
-        if not jars:
-            print("[!] Không có file jar nào trong ./dist để upload.")
-            return
-            
+        if len(jars) != len(SUBPROJECTS):
+            print(f"[!] Expected {len(SUBPROJECTS)} exact release JARs, found {len(jars)}.")
+            return 1
+
         modrinth_token = get_config_var("MODRINTH_TOKEN")
         curseforge_token = get_config_var("CURSEFORGE_TOKEN")
         modrinth_project_id = get_config_var("MODRINTH_PROJECT_ID", DEFAULT_MODRINTH_PROJECT_ID)
         curseforge_project_id = get_config_var("CURSEFORGE_PROJECT_ID", DEFAULT_CURSEFORGE_PROJECT_ID)
         
+        results = []
         if args.upload_modrinth or args.upload_all:
-            upload_modrinth(jars, version, changelog, modrinth_token, modrinth_project_id, dry_run=args.dry_run)
-            
+            results.append(upload_modrinth(jars, version, changelog, modrinth_token, modrinth_project_id, dry_run=args.dry_run))
         if args.upload_curseforge or args.upload_all:
-            upload_curseforge(jars, version, changelog, curseforge_token, curseforge_project_id, dry_run=args.dry_run)
+            results.append(upload_curseforge(jars, version, changelog, curseforge_token, curseforge_project_id, dry_run=args.dry_run))
+        return 0 if all(results) else 1
+
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

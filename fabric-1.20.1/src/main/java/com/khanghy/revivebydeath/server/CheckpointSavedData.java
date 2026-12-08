@@ -52,14 +52,14 @@ public class CheckpointSavedData extends SavedData {
 		return checkpointRifts.get(playerId);
 	}
 
-	public CheckpointRiftData getOrCreateRiftData(UUID playerId) {
+	public CheckpointRiftData getOrCreateRiftData(UUID playerId, ResourceKey<Level> dimension) {
 		CheckpointRiftData data = checkpointRifts.get(playerId);
 		if (data == null) {
-			data = new CheckpointRiftData();
+			data = new CheckpointRiftData(dimension);
 			checkpointRifts.put(playerId, data);
 			setDirty();
 		}
-		return data;
+		return dimension.equals(data.dimension) ? data : null;
 	}
 
 	public CheckpointRiftData removeRiftData(UUID playerId) {
@@ -70,32 +70,29 @@ public class CheckpointSavedData extends SavedData {
 		return data;
 	}
 
-	public void addPendingReviveOnLogin(UUID playerId, Checkpoint checkpoint) {
+	public void setPendingRevive(UUID playerId, Checkpoint checkpoint) {
 		pendingLoginRevives.put(playerId, checkpoint);
 		setDirty();
 	}
 
-	public Checkpoint popPendingReviveOnLogin(UUID playerId) {
-		Checkpoint checkpoint = pendingLoginRevives.remove(playerId);
-		if (checkpoint != null) {
+	public Checkpoint getPendingRevive(UUID playerId) {
+		return pendingLoginRevives.get(playerId);
+	}
+
+	public void removePendingRevive(UUID playerId) {
+		if (pendingLoginRevives.remove(playerId) != null) {
 			setDirty();
 		}
-		return checkpoint;
 	}
 
 	public int revertAllRifts(MinecraftServer server) {
 		int reverted = 0;
 		for (UUID playerId : new java.util.ArrayList<>(checkpointRifts.keySet())) {
-			Checkpoint checkpoint = checkpoints.get(playerId);
-			if (checkpoint == null) {
-				continue;
-			}
-			ServerLevel checkpointLevel = server.getLevel(checkpoint.dimension());
+			CheckpointRiftData riftData = checkpointRifts.get(playerId);
+			ServerLevel checkpointLevel = server.getLevel(riftData.dimension);
 			if (checkpointLevel == null) {
 				continue;
 			}
-
-			CheckpointRiftData riftData = checkpointRifts.get(playerId);
 			for (Map.Entry<BlockPos, RiftRecord> entry : riftData.originalBlocks.entrySet()) {
 				BlockPos pos = entry.getKey();
 				RiftRecord record = entry.getValue();
@@ -160,7 +157,10 @@ public class CheckpointSavedData extends SavedData {
 			for (String key : riftsTag.getAllKeys()) {
 				try {
 					UUID uuid = UUID.fromString(key);
-					CheckpointRiftData riftData = deserializeRiftData(riftsTag.getCompound(key));
+
+					Checkpoint checkpoint = data.checkpoints.get(uuid);
+					ResourceKey<Level> legacyDimension = checkpoint == null ? null : checkpoint.dimension();
+					CheckpointRiftData riftData = deserializeRiftData(riftsTag.getCompound(key), legacyDimension);
 					if (riftData != null) {
 						data.checkpointRifts.put(uuid, riftData);
 					}
@@ -215,6 +215,7 @@ public class CheckpointSavedData extends SavedData {
 
 	private static CompoundTag serializeRiftData(CheckpointRiftData riftData) {
 		CompoundTag tag = new CompoundTag();
+		tag.putString("dim", riftData.dimension.location().toString());
 		tag.putInt("reviveCount", riftData.reviveCount);
 		ListTag blocksList = new ListTag();
 		for (Map.Entry<BlockPos, RiftRecord> entry : riftData.originalBlocks.entrySet()) {
@@ -228,8 +229,14 @@ public class CheckpointSavedData extends SavedData {
 		return tag;
 	}
 
-	private static CheckpointRiftData deserializeRiftData(CompoundTag tag) {
-		CheckpointRiftData data = new CheckpointRiftData();
+	private static CheckpointRiftData deserializeRiftData(CompoundTag tag, ResourceKey<Level> legacyDimension) {
+		ResourceKey<Level> dimension = tag.contains("dim", Tag.TAG_STRING)
+				? ResourceKey.create(Registries.DIMENSION, new ResourceLocation(tag.getString("dim")))
+				: legacyDimension;
+		if (dimension == null) {
+			return null;
+		}
+		CheckpointRiftData data = new CheckpointRiftData(dimension);
 		data.reviveCount = tag.getInt("reviveCount");
 		if (tag.contains("blocks", Tag.TAG_LIST)) {
 			ListTag blocksList = tag.getList("blocks", Tag.TAG_COMPOUND);
@@ -257,7 +264,12 @@ public class CheckpointSavedData extends SavedData {
 	}
 
 	public static class CheckpointRiftData {
+		public final ResourceKey<Level> dimension;
 		public int reviveCount = 0;
 		public final Map<BlockPos, RiftRecord> originalBlocks = new HashMap<>();
+
+		private CheckpointRiftData(ResourceKey<Level> dimension) {
+			this.dimension = dimension;
+		}
 	}
 }

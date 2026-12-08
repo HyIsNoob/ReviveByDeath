@@ -31,6 +31,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -45,10 +46,17 @@ public final class CheckpointManager {
 	private static final Map<UUID, Integer> POST_REVIVE_PROTECTION = new HashMap<>();
 	private static final Map<UUID, Integer> LAST_CHECKPOINT_CHECKS = new HashMap<>();
 	private static final Map<UUID, Integer> ACTIVE_SHADOWS = new HashMap<>();
-	private static final float REVIVE_HEALTH = 8.0F;
 	private static final int REVIVE_FOOD = 8;
 
 	private CheckpointManager() {
+	}
+
+	public static void onServerStopped() {
+		PENDING_REVIVES.clear();
+		RETURN_EFFECTS.clear();
+		POST_REVIVE_PROTECTION.clear();
+		LAST_CHECKPOINT_CHECKS.clear();
+		ACTIVE_SHADOWS.clear();
 	}
 
 	public static void tickServer(MinecraftServer server) {
@@ -124,6 +132,9 @@ public final class CheckpointManager {
 		if (!activation.allowed()) {
 			ReviveByDeath.LOGGER.debug("Revive denied for {}: {}.", player.getGameProfile().getName(), activation.failureReason());
 			DebugLogManager.send(player, "Activation failed: " + activation.failureReason() + ".");
+			if (activation.requiredXpLevels() > 0) {
+				player.sendSystemMessage(Component.translatable("message.revivebydeath.insufficient_xp", activation.requiredXpLevels()));
+			}
 			return false;
 		}
 
@@ -144,6 +155,7 @@ public final class CheckpointManager {
 		PENDING_REVIVES.put(player.getUUID(), pendingRevive);
 		activation.consume().run();
 		stabilizePendingPlayer(player);
+		savedData.setPendingRevive(player.getUUID(), checkpoint);
 		if (config.spawnPastShadow) {
 			spawnPastShadow(player, (ServerLevel) player.level());
 		}
@@ -181,10 +193,10 @@ public final class CheckpointManager {
 		if (server == null) {
 			return;
 		}
-		CheckpointSavedData savedData = CheckpointSavedData.get(server);
-		Checkpoint pending = savedData.popPendingReviveOnLogin(player.getUUID());
+		Checkpoint pending = CheckpointSavedData.get(server).getPendingRevive(player.getUUID());
 		if (pending != null) {
-			completeRevive(player, new PendingRevive(pending, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(), 1, 1));
+			completeRevive(player, pending);
+			PENDING_REVIVES.remove(player.getUUID());
 			player.sendSystemMessage(Component.translatable("message.revivebydeath.reconnect_completed"));
 		}
 	}
@@ -198,7 +210,6 @@ public final class CheckpointManager {
 		for (Map.Entry<UUID, PendingRevive> entry : PENDING_REVIVES.entrySet()) {
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			if (player == null) {
-				CheckpointSavedData.get(server).addPendingReviveOnLogin(entry.getKey(), entry.getValue().checkpoint());
 				finished.add(entry.getKey());
 				continue;
 			}
@@ -210,7 +221,7 @@ public final class CheckpointManager {
 			int nextTicks = pendingRevive.remainingTicks() - 1;
 			if (nextTicks <= 0) {
 				finished.add(entry.getKey());
-				completeRevive(player, pendingRevive);
+				completeRevive(player, pendingRevive.checkpoint());
 			} else {
 				entry.setValue(pendingRevive.withRemainingTicks(nextTicks));
 			}
@@ -305,8 +316,7 @@ public final class CheckpointManager {
 		}
 	}
 
-	private static void completeRevive(ServerPlayer player, PendingRevive pendingRevive) {
-		Checkpoint checkpoint = pendingRevive.checkpoint();
+	private static void completeRevive(ServerPlayer player, Checkpoint checkpoint) {
 		ServerLevel level = player.getServer().getLevel(checkpoint.dimension());
 		boolean safe = level != null && isCheckpointStillSafe(level, checkpoint);
 
@@ -342,6 +352,7 @@ public final class CheckpointManager {
 			teleportToSafeFallback(player);
 		}
 
+		CheckpointSavedData.get(player.getServer()).removePendingRevive(player.getUUID());
 		int protectionTicks = Math.max(0, ReviveByDeathConfig.get().postReviveInvulnerabilityTicks);
 		if (protectionTicks > 0) {
 			POST_REVIVE_PROTECTION.put(player.getUUID(), protectionTicks);
@@ -362,13 +373,13 @@ public final class CheckpointManager {
 		if (respawnPos != null && respawnDim != null) {
 			ServerLevel respawnLevel = server.getLevel(respawnDim);
 			if (respawnLevel != null) {
-				BlockPos feet = respawnPos.above();
-				if (!respawnLevel.getBlockState(feet).isAir()) {
-					feet = respawnPos;
+				Vec3 safeRespawn = Player.findRespawnPositionAndUseSpawnBlock(
+						respawnLevel, respawnPos, player.getRespawnAngle(), player.isRespawnForced(), true).orElse(null);
+				if (safeRespawn != null) {
+					player.teleportTo(respawnLevel, safeRespawn.x, safeRespawn.y, safeRespawn.z, player.getRespawnAngle(), 0.0F);
+					player.sendSystemMessage(Component.translatable("message.revivebydeath.checkpoint_fallback_spawn"));
+					return;
 				}
-				player.teleportTo(respawnLevel, feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D, player.getRespawnAngle(), 0.0F);
-				player.sendSystemMessage(Component.translatable("message.revivebydeath.checkpoint_fallback_spawn"));
-				return;
 			}
 		}
 
@@ -527,7 +538,14 @@ public final class CheckpointManager {
 	private static void createDimensionalRift(ServerLevel level, Checkpoint checkpoint, ServerPlayer player) {
 		BlockPos centerFloor = BlockPos.containing(checkpoint.x(), checkpoint.y(), checkpoint.z()).below();
 		CheckpointSavedData savedData = CheckpointSavedData.get(player.getServer());
-		CheckpointSavedData.CheckpointRiftData riftData = savedData.getOrCreateRiftData(player.getUUID());
+		CheckpointSavedData.CheckpointRiftData riftData = savedData.getOrCreateRiftData(player.getUUID(), level.dimension());
+		if (riftData == null) {
+			revertRiftBlocks(player);
+			riftData = savedData.getOrCreateRiftData(player.getUUID(), level.dimension());
+			if (riftData == null) {
+				return; // Keep the original rift until its dimension can be loaded.
+			}
+		}
 		riftData.reviveCount++;
 		savedData.markDirtyData();
 
@@ -611,16 +629,15 @@ public final class CheckpointManager {
 
 		CheckpointSavedData savedData = CheckpointSavedData.get(server);
 		CheckpointSavedData.CheckpointRiftData riftData = savedData.getRiftData(player.getUUID());
-		if (riftData == null || riftData.originalBlocks.isEmpty()) {
+		if (riftData == null) {
+			return;
+		}
+		if (riftData.originalBlocks.isEmpty()) {
+			savedData.removeRiftData(player.getUUID());
 			return;
 		}
 
-		Checkpoint activeCheckpoint = savedData.getCheckpoint(player.getUUID());
-		if (activeCheckpoint == null) {
-			return;
-		}
-
-		ServerLevel checkpointLevel = server.getLevel(activeCheckpoint.dimension());
+		ServerLevel checkpointLevel = server.getLevel(riftData.dimension);
 		if (checkpointLevel == null) {
 			return;
 		}

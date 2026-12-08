@@ -28,11 +28,6 @@ public final class ModEnchantments {
 		public int getMaxLevel() {
 			return 1;
 		}
-
-		@Override
-		public boolean isTreasureOnly() {
-			return true;
-		}
 	};
 
 	private ModEnchantments() {

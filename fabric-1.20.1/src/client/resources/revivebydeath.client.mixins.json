@@ -3,7 +3,9 @@
 	"package": "com.khanghy.revivebydeath.client.mixin",
 	"compatibilityLevel": "JAVA_17",
 	"client": [
-		"GameRendererMixin"
+		"GameRendererMixin",
+		"ClientDeathPacketMixin",
+		"RespawnRecapMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

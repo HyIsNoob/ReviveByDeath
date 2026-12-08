@@ -138,6 +138,16 @@ Fabric has downed/revival mods too, including Not Enough Revives (1.20.1 and 1.2
 
 ---
 
+## Respawn Recap
+
+Use matching versions of both mods. Respawn Recap 1.2.1 is available for Fabric and Forge on Minecraft 1.20.1 and for Fabric and NeoForge on 1.21.1.
+
+When Death Rewind activates, the server cancels the death and plays its cutscene if enabled. When the server confirms a normal death, Respawn Recap can play its replay as usual.
+
+For a fresh test world, equip armor with Death Rewind, stand on safe ground until a checkpoint is saved, and give the player at least six XP levels at the default cost. Use `/revivebydeath status` to check the checkpoint, activation, and current cost before testing lethal damage. Equipping armor while below the XP cost allows normal death.
+
+---
+
 ## Commands
 
 Player commands:

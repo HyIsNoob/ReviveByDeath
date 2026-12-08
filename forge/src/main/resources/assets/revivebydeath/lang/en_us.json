@@ -7,6 +7,7 @@
 	"message.revivebydeath.checkpoint_fallback_spawn": "Saved checkpoint was unsafe; returned to your spawn point.",
 	"message.revivebydeath.checkpoint_fallback_world": "Saved checkpoint was unsafe; returned to world spawn.",
 	"message.revivebydeath.reconnect_completed": "Death rewind completed upon reconnecting.",
+	"message.revivebydeath.insufficient_xp": "Death Rewind requires %s XP levels.",
 	"message.revivebydeath.cost_reset": "Rewind XP cost reset.",
 	"message.revivebydeath.cost_reset_admin": "Rewind XP cost reset by administrator.",
 	"message.revivebydeath.cost_reset_admin_success": "Reset rewind cost for %s player(s).",

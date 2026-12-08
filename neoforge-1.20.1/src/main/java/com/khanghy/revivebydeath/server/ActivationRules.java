@@ -39,7 +39,7 @@ public final class ActivationRules {
 
 		RewindCostManager.CostCheck costCheck = RewindCostManager.check(player);
 		if (!costCheck.allowed()) {
-			return ActivationResult.deny("need " + costCheck.cost() + " XP levels");
+			return ActivationResult.denyXp(costCheck.cost());
 		}
 
 		return ActivationResult.allow(() -> {

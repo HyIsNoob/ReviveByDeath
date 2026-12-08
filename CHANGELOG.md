@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.2
+
+- **Respawn Recap compatibility.** If Death Rewind saves you, its cutscene plays once. If you die normally, Respawn Recap can play its cutscene as usual.
+- Restored the sound that plays when you return to a checkpoint.
+- If you have the right item but are short on XP, the mod tells you how many levels the rewind costs.
+- An interrupted rewind can resume when you rejoin after a disconnect or a normal server shutdown.
+- If a checkpoint becomes unsafe during a rewind, the mod falls back to Minecraft's normal respawn rules.
+- Dimensional rifts now restore blocks in their original dimension and reset their growth even when there are no blocks to restore.
+- The enchanting table can now offer Death Rewind on Minecraft 1.20.1.
+- The server keeps its last valid settings if the config file becomes unreadable or invalid.
+
 ## 1.2.1
 
 - **Hotfix: Forge & NeoForge 1.20.1 Initialization Crash**: Fixed a critical `java.lang.NoSuchMethodException: com.khanghy.revivebydeath.ReviveByDeath.<init>()` crash on Minecraft 1.20.1 Forge and NeoForge caused by missing no-argument and context constructor overloads during FML mod instantiation.
